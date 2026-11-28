@@ -6,6 +6,7 @@
 body {
   margin: 0;
   padding: 1rem;
+  -webkit-text-size-adjust: 100%;
 }
 
 main {
@@ -19,7 +20,7 @@ main {
 
 .site-title h1 {
   margin: 0;
-  font-size: 2.6rem;
+  font-size: clamp(2rem, 8vw, 2.6rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   background: linear-gradient(90deg, #2b6cb0, #319795, #38a169);
@@ -30,6 +31,7 @@ main {
 
 .muted {
   opacity: 0.7;
+  overflow-wrap: anywhere;
 }
 
 .controls {
@@ -44,17 +46,29 @@ main {
   display: flex;
   flex-direction: column;
   font-size: 0.9rem;
+  flex: 1 1 10rem;
 }
 
 input,
 select,
 button {
   font: inherit;
-  padding: 0.4rem 0.6rem;
+  padding: 0.5rem 0.6rem;
+  min-height: 2.5rem;
+  box-sizing: border-box;
+}
+
+#address-form {
+  flex-wrap: nowrap;
 }
 
 input[type='text'] {
-  min-width: 18rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.controls button {
+  flex: 0 0 auto;
 }
 
 .error {
@@ -64,6 +78,11 @@ input[type='text'] {
 .chart-wrapper {
   position: relative;
   height: 360px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -77,6 +96,7 @@ td {
   text-align: left;
   padding: 0.4rem 0.6rem;
   border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+  white-space: nowrap;
 }
 
 .hidden-station td:not(:last-child) {
@@ -87,4 +107,24 @@ td {
 .extreme {
   font-weight: bold;
   background: rgba(56, 161, 105, 0.25);
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 0.75rem;
+  }
+
+  .chart-wrapper {
+    height: 260px;
+  }
+
+  th,
+  td {
+    padding: 0.35rem 0.4rem;
+    font-size: 0.9rem;
+  }
+
+  .controls button {
+    min-height: 2.75rem;
+  }
 }
