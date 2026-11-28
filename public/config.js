@@ -1,0 +1,15 @@
+export const API_BASE = 'https://wow.meteo.be/api';
+
+// Aantal dichtstbijzijnde stations dat per adres wordt gebruikt.
+export const STATION_COUNT = 10;
+
+export const DEFAULT_ADDRESS = 'Leefdaal 3061, België';
+
+// Centrum van Leefdaal, gebruikt als fallback wanneer geocoding faalt.
+export const DEFAULT_HOME = { lat: 50.8473, lon: 4.5912 };
+
+export const RANGES = [
+  { hours: 24, label: 'Laatste 24 u' },
+  { hours: 24 * 3, label: 'Laatste 3 dagen' },
+  { hours: 24 * 7, label: 'Laatste 7 dagen' },
+];

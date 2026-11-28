@@ -1,0 +1,85 @@
+export const METRICS = {
+  temperature: { key: 'dt', label: 'Temperatuur', unit: '°C' },
+  windSpeed: { key: 'dws', label: 'Windsnelheid', unit: 'km/u' },
+  windDirection: { key: 'dwd', label: 'Windrichting', unit: '°', circular: true },
+  rainRate: { key: 'drr', label: 'Regenintensiteit', unit: 'mm/u' },
+  rainAccumulated: { key: 'dra', label: 'Neerslag', unit: 'mm' },
+  pressure: { key: 'dm', label: 'Luchtdruk', unit: 'hPa' },
+  humidity: { key: 'dh', label: 'Luchtvochtigheid', unit: '%' },
+  solarRadiation: { key: 'dsr', label: 'Zonnestraling', unit: 'W/m²' },
+};
+
+const EARTH_RADIUS_KM = 6371;
+const MIN_DISTANCE_KM = 0.1;
+
+const toRadians = (degrees) => (degrees * Math.PI) / 180;
+
+export function haversineKm(a, b) {
+  const dLat = toRadians(b.lat - a.lat);
+  const dLon = toRadians(b.lon - a.lon);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
+}
+
+export function nearestStations(home, catalog, count) {
+  return catalog
+    .map((station) => ({ station, distanceKm: haversineKm(home, station) }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, count)
+    .map(({ station }) => station);
+}
+
+// Returns, per station, its distance to home and its normalized weight (sum = 1).
+export function computeWeights(home, stations) {
+  const raw = stations.map((station) => {
+    const distanceKm = haversineKm(home, station);
+    return { id: station.id, name: station.name, distanceKm, raw: 1 / Math.max(distanceKm, MIN_DISTANCE_KM) ** 2 };
+  });
+  const total = raw.reduce((sum, s) => sum + s.raw, 0);
+  return raw
+    .map(({ id, name, distanceKm, raw: r }) => ({ id, name, distanceKm, weight: r / total }))
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
+const normalizeDegrees = (degrees) => ((degrees % 360) + 360) % 360;
+
+// readings: { [stationId]: [{ timestamp, primary: { dt, dws, ... } }] }
+// weights:  { [stationId]: weight }
+// Returns [{ time (ms), value }] sorted by time. Stations without a value at a
+// timestamp drop out of that timestamp's average.
+export function weightedSeries(readings, weights, metric) {
+  const byTime = new Map();
+
+  for (const [stationId, points] of Object.entries(readings)) {
+    const weight = weights[stationId];
+    if (!weight) continue;
+
+    for (const point of points) {
+      const value = point.primary?.[metric.key];
+      if (typeof value !== 'number' || Number.isNaN(value)) continue;
+
+      const time = Date.parse(point.timestamp);
+      const acc = byTime.get(time) ?? { weightSum: 0, valueSum: 0, sinSum: 0, cosSum: 0 };
+      acc.weightSum += weight;
+      if (metric.circular) {
+        const radians = toRadians(value);
+        acc.sinSum += weight * Math.sin(radians);
+        acc.cosSum += weight * Math.cos(radians);
+      } else {
+        acc.valueSum += weight * value;
+      }
+      byTime.set(time, acc);
+    }
+  }
+
+  return [...byTime.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([time, acc]) => ({
+      time,
+      value: metric.circular
+        ? normalizeDegrees((Math.atan2(acc.sinSum, acc.cosSum) * 180) / Math.PI)
+        : acc.valueSum / acc.weightSum,
+    }));
+}

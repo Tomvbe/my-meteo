@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>my-meteo</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>my-meteo</h1>
+      <p id="home" class="muted"></p>
+
+      <form id="address-form" class="controls">
+        <input id="address" type="text" placeholder="Adres of postcode" aria-label="Adres" />
+        <button type="submit">Zoek adres</button>
+      </form>
+
+      <div class="controls">
+        <label>Periode
+          <select id="range"></select>
+        </label>
+        <label>Grootheid
+          <select id="metric"></select>
+        </label>
+      </div>
+
+      <p id="status" role="status"></p>
+
+      <div class="chart-wrapper">
+        <canvas id="chart"></canvas>
+      </div>
+
+      <h2>Stations en gewichten</h2>
+      <table id="stations">
+        <thead>
+          <tr><th>Station</th><th>Afstand</th><th>Gewicht</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

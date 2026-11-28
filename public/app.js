@@ -1,0 +1,179 @@
+import { DEFAULT_ADDRESS, DEFAULT_HOME, RANGES, STATION_COUNT } from './config.js';
+import { fetchGraph, fetchStationCatalog, geocode } from './api.js';
+import { METRICS, computeWeights, nearestStations, weightedSeries } from './weather.js';
+
+const els = {
+  addressForm: document.querySelector('#address-form'),
+  address: document.querySelector('#address'),
+  range: document.querySelector('#range'),
+  metric: document.querySelector('#metric'),
+  status: document.querySelector('#status'),
+  home: document.querySelector('#home'),
+  stationsBody: document.querySelector('#stations tbody'),
+  chart: document.querySelector('#chart'),
+};
+
+const state = {
+  home: DEFAULT_HOME,
+  catalog: [],
+  stations: [],
+  readings: {},
+  chart: null,
+};
+
+const timeFormat = new Intl.DateTimeFormat('nl-BE', {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function setStatus(message, isError = false) {
+  els.status.textContent = message;
+  els.status.classList.toggle('error', isError);
+}
+
+function populateSelects() {
+  for (const { hours, label } of RANGES) {
+    els.range.append(new Option(label, String(hours)));
+  }
+  for (const [id, metric] of Object.entries(METRICS)) {
+    els.metric.append(new Option(`${metric.label} (${metric.unit})`, id));
+  }
+}
+
+async function loadReadings() {
+  const selected = state.stations;
+  const hours = Number(els.range.value);
+  const end = new Date();
+  const start = new Date(end.getTime() - hours * 60 * 60 * 1000);
+
+  setStatus('Meetdata ophalen…');
+  try {
+    const results = await Promise.allSettled(selected.map((s) => fetchGraph(s.id, start, end)));
+    if (selected !== state.stations) return;
+
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed === results.length) throw new Error('geen enkel station antwoordde');
+
+    state.readings = Object.fromEntries(
+      selected.flatMap((s, i) => (results[i].status === 'fulfilled' ? [[s.id, results[i].value]] : [])),
+    );
+    setStatus(failed ? `${failed} van ${results.length} stations gaven geen data.` : '');
+    render();
+  } catch (error) {
+    setStatus(`Meetdata laden mislukt: ${error.message}`, true);
+  }
+}
+
+// Recomputes the nearest stations for the current home; reloads data only when the set changed.
+async function refreshStations() {
+  const nearest = nearestStations(state.home, state.catalog, STATION_COUNT);
+  const changed = nearest.map((s) => s.id).join() !== state.stations.map((s) => s.id).join();
+  if (changed) {
+    state.stations = nearest;
+    await loadReadings();
+  } else {
+    render();
+  }
+}
+
+function renderStationTable(weights) {
+  els.stationsBody.replaceChildren(
+    ...weights.map(({ name, distanceKm, weight }) => {
+      const row = document.createElement('tr');
+      row.innerHTML = '<td></td><td></td><td></td>';
+      row.children[0].textContent = name;
+      row.children[1].textContent = `${distanceKm.toFixed(2)} km`;
+      row.children[2].textContent = `${(weight * 100).toFixed(1)} %`;
+      return row;
+    }),
+  );
+}
+
+function renderChart(series, metric) {
+  const labels = series.map(({ time }) => timeFormat.format(new Date(time)));
+  const data = series.map(({ value }) => Number(value.toFixed(2)));
+  const dataset = { label: `${metric.label} (${metric.unit})`, data, borderColor: '#2b6cb0', pointRadius: 0, borderWidth: 2, tension: 0.2 };
+
+  if (!state.chart) {
+    state.chart = new Chart(els.chart, {
+      type: 'line',
+      data: { labels, datasets: [dataset] },
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: { x: { ticks: { maxTicksLimit: 12, autoSkip: true } } },
+      },
+    });
+    return;
+  }
+  state.chart.data.labels = labels;
+  state.chart.data.datasets = [dataset];
+  state.chart.update();
+}
+
+function render() {
+  if (state.stations.length === 0) return;
+
+  const weights = computeWeights(state.home, state.stations);
+  const weightById = Object.fromEntries(weights.map(({ id, weight }) => [id, weight]));
+  const metric = METRICS[els.metric.value];
+
+  els.home.textContent = `Adres: ${state.homeLabel ?? DEFAULT_ADDRESS}`;
+  renderStationTable(weights);
+  renderChart(weightedSeries(state.readings, weightById, metric), metric);
+}
+
+async function handleAddressSubmit(event) {
+  event.preventDefault();
+  const query = els.address.value.trim();
+  if (!query) return;
+
+  setStatus('Adres zoeken…');
+  try {
+    const hit = await geocode(query);
+    if (!hit) {
+      setStatus(`Adres niet gevonden: ${query}`, true);
+      return;
+    }
+    state.home = hit;
+    state.homeLabel = hit.displayName;
+    setStatus('');
+    await refreshStations();
+  } catch (error) {
+    setStatus(`Geocoding mislukt: ${error.message}`, true);
+  }
+}
+
+async function init() {
+  populateSelects();
+  els.address.value = DEFAULT_ADDRESS;
+  els.addressForm.addEventListener('submit', handleAddressSubmit);
+  els.range.addEventListener('change', loadReadings);
+  els.metric.addEventListener('change', render);
+
+  setStatus('Stations laden…');
+  try {
+    state.catalog = await fetchStationCatalog();
+  } catch (error) {
+    setStatus(`Stationlijst laden mislukt: ${error.message}`, true);
+    return;
+  }
+
+  try {
+    const hit = await geocode(DEFAULT_ADDRESS);
+    if (hit) {
+      state.home = hit;
+      state.homeLabel = hit.displayName;
+    }
+  } catch {
+    // Geocoding is optional: fall back to the built-in coordinates.
+  }
+
+  await refreshStations();
+}
+
+init();
