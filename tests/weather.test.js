@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { METRICS, computeWeights, haversineKm, nearestStations, weightedSeries } from '../public/weather.js';
+import { METRICS, computeWeights, haversineKm, latestValue, nearestStations, weightedSeries } from '../public/weather.js';
 
 const leefdaal = { lat: 50.8473, lon: 4.5912 };
 const near = { id: 'near', name: 'Near', lat: 50.85, lon: 4.59 };
@@ -52,6 +52,17 @@ test('weightedSeries skips null values', () => {
   const series = weightedSeries(readings, { a: 0.5, b: 0.5 }, METRICS.temperature);
 
   assert.equal(series[0].value, 7);
+});
+
+test('latestValue returns the most recent numeric value, skipping nulls', () => {
+  const points = [
+    { timestamp: '2026-11-27T10:00:00+00:00', primary: { dt: 5 } },
+    { timestamp: '2026-11-27T10:05:00+00:00', primary: { dt: 6 } },
+    { timestamp: '2026-11-27T10:10:00+00:00', primary: { dt: null } },
+  ];
+
+  assert.equal(latestValue(points, METRICS.temperature), 6);
+  assert.equal(latestValue([], METRICS.temperature), null);
 });
 
 test('weightedSeries averages wind direction circularly across 0°', () => {

@@ -45,6 +45,15 @@ export function computeWeights(home, stations) {
 
 const normalizeDegrees = (degrees) => ((degrees % 360) + 360) % 360;
 
+// Returns the most recent numeric value of a metric in a station's readings, or null.
+export function latestValue(points, metric) {
+  for (let i = points.length - 1; i >= 0; i--) {
+    const value = points[i].primary?.[metric.key];
+    if (typeof value === 'number' && !Number.isNaN(value)) return value;
+  }
+  return null;
+}
+
 // readings: { [stationId]: [{ timestamp, primary: { dt, dws, ... } }] }
 // weights:  { [stationId]: weight }
 // Returns [{ time (ms), value }] sorted by time. Stations without a value at a

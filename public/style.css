@@ -63,3 +63,8 @@ td {
   padding: 0.4rem 0.6rem;
   border-bottom: 1px solid rgba(128, 128, 128, 0.3);
 }
+
+.hidden-station td:not(:last-child) {
+  opacity: 0.4;
+  text-decoration: line-through;
+}

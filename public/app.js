@@ -1,6 +1,6 @@
 import { DEFAULT_ADDRESS, DEFAULT_HOME, RANGES, STATION_COUNT } from './config.js';
 import { fetchGraph, fetchStationCatalog, geocode } from './api.js';
-import { METRICS, computeWeights, nearestStations, weightedSeries } from './weather.js';
+import { METRICS, computeWeights, haversineKm, latestValue, nearestStations, weightedSeries } from './weather.js';
 
 const els = {
   addressForm: document.querySelector('#address-form'),
@@ -10,6 +10,7 @@ const els = {
   status: document.querySelector('#status'),
   home: document.querySelector('#home'),
   stationsBody: document.querySelector('#stations tbody'),
+  valueHeader: document.querySelector('#value-header'),
   chart: document.querySelector('#chart'),
 };
 
@@ -17,6 +18,7 @@ const state = {
   home: DEFAULT_HOME,
   catalog: [],
   stations: [],
+  hidden: new Set(),
   readings: {},
   chart: null,
 };
@@ -78,17 +80,44 @@ async function refreshStations() {
   }
 }
 
-function renderStationTable(weights) {
+function renderStationTable(weights, metric) {
+  els.valueHeader.textContent = `${metric.label} (${metric.unit})`;
   els.stationsBody.replaceChildren(
-    ...weights.map(({ name, distanceKm, weight }) => {
+    ...state.stations.map((station) => {
+      const hidden = state.hidden.has(station.id);
+      const weight = weights.find((w) => w.id === station.id);
+      const latest = latestValue(state.readings[station.id] ?? [], metric);
+
       const row = document.createElement('tr');
-      row.innerHTML = '<td></td><td></td><td></td>';
-      row.children[0].textContent = name;
-      row.children[1].textContent = `${distanceKm.toFixed(2)} km`;
-      row.children[2].textContent = `${(weight * 100).toFixed(1)} %`;
+      row.classList.toggle('hidden-station', hidden);
+
+      const name = document.createElement('td');
+      name.textContent = station.name;
+      const distance = document.createElement('td');
+      distance.textContent = `${haversineKm(state.home, station).toFixed(2)} km`;
+      const share = document.createElement('td');
+      share.textContent = hidden || !weight ? '–' : `${(weight.weight * 100).toFixed(1)} %`;
+      const value = document.createElement('td');
+      value.textContent = latest === null ? '–' : latest.toFixed(1);
+
+      const toggleCell = document.createElement('td');
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.textContent = hidden ? 'Toon' : 'Verberg';
+      toggle.setAttribute('aria-pressed', String(hidden));
+      toggle.addEventListener('click', () => toggleStation(station.id));
+      toggleCell.append(toggle);
+
+      row.append(name, distance, share, value, toggleCell);
       return row;
     }),
   );
+}
+
+function toggleStation(id) {
+  if (state.hidden.has(id)) state.hidden.delete(id);
+  else state.hidden.add(id);
+  render();
 }
 
 function renderChart(series, metric) {
@@ -118,12 +147,13 @@ function renderChart(series, metric) {
 function render() {
   if (state.stations.length === 0) return;
 
-  const weights = computeWeights(state.home, state.stations);
+  const visible = state.stations.filter((s) => !state.hidden.has(s.id));
+  const weights = computeWeights(state.home, visible);
   const weightById = Object.fromEntries(weights.map(({ id, weight }) => [id, weight]));
   const metric = METRICS[els.metric.value];
 
   els.home.textContent = `Adres: ${state.homeLabel ?? DEFAULT_ADDRESS}`;
-  renderStationTable(weights);
+  renderStationTable(weights, metric);
   renderChart(weightedSeries(state.readings, weightById, metric), metric);
 }
 
