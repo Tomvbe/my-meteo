@@ -24,6 +24,8 @@ const state = {
   hidden: new Set(),
   readings: {},
   chart: null,
+  axisTimes: [],
+  daysMode: false,
 };
 
 const timeFormat = new Intl.DateTimeFormat('nl-BE', {
@@ -141,10 +143,24 @@ function toggleStation(id) {
   render();
 }
 
+const dayFormat = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+const hourFormat = new Intl.DateTimeFormat('nl-BE', { hour: '2-digit', minute: '2-digit' });
+
+// In 24 u-modus: alleen uren op hele uren (elke 3 u). Bij langere periodes: alleen middernacht met de dag.
+function tickLabel(time, daysMode) {
+  const date = new Date(time);
+  if (date.getMinutes() !== 0) return '';
+  if (daysMode) return date.getHours() === 0 ? dayFormat.format(date) : '';
+  return date.getHours() % 3 === 0 ? hourFormat.format(date) : '';
+}
+
 function renderChart(series, metric) {
   const labels = series.map(({ time }) => timeFormat.format(new Date(time)));
   const data = series.map(({ value }) => Number(value.toFixed(2)));
   const dataset = { label: `${metric.label} (${metric.unit})`, data, borderColor: '#2b6cb0', pointRadius: 0, borderWidth: 2, tension: 0.2 };
+
+  state.axisTimes = series.map(({ time }) => time);
+  state.daysMode = Number(els.range.value) > 24;
 
   if (!state.chart) {
     state.chart = new Chart(els.chart, {
@@ -156,7 +172,13 @@ function renderChart(series, metric) {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         scales: {
-          x: { ticks: { maxTicksLimit: 12, autoSkip: true } },
+          x: {
+            ticks: {
+              autoSkip: false,
+              maxRotation: 0,
+              callback: (_, index) => tickLabel(state.axisTimes[index], state.daysMode),
+            },
+          },
           y: { ticks: { maxTicksLimit: 8 }, grid: { display: true, color: 'rgba(128, 128, 128, 0.4)', lineWidth: 1 } },
         },
       },
