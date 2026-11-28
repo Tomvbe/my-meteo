@@ -1,7 +1,8 @@
 export const API_BASE = 'https://wow.meteo.be/api';
 
-// Aantal dichtstbijzijnde stations dat per adres wordt gebruikt.
-export const STATION_COUNT = 10;
+// Opties voor het aantal dichtstbijzijnde stations dat per adres wordt gebruikt.
+export const STATION_COUNTS = [1, 3, 5, 10];
+export const DEFAULT_STATION_COUNT = 3;
 
 export const DEFAULT_ADDRESS = 'Leefdaal 3061, België';
 

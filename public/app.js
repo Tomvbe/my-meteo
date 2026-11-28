@@ -1,4 +1,4 @@
-import { DEFAULT_ADDRESS, DEFAULT_HOME, RANGES, STATION_COUNT } from './config.js';
+import { DEFAULT_ADDRESS, DEFAULT_HOME, DEFAULT_STATION_COUNT, RANGES, STATION_COUNTS } from './config.js';
 import { fetchGraph, fetchStationCatalog, geocode } from './api.js';
 import { METRICS, computeWeights, haversineKm, nearestStations, rangeStats, weightedSeries } from './weather.js';
 
@@ -6,6 +6,7 @@ const els = {
   addressForm: document.querySelector('#address-form'),
   address: document.querySelector('#address'),
   range: document.querySelector('#range'),
+  stationCount: document.querySelector('#station-count'),
   metric: document.querySelector('#metric'),
   status: document.querySelector('#status'),
   home: document.querySelector('#home'),
@@ -19,6 +20,7 @@ const state = {
   home: DEFAULT_HOME,
   catalog: [],
   stations: [],
+  stationCount: DEFAULT_STATION_COUNT,
   hidden: new Set(),
   readings: {},
   chart: null,
@@ -37,6 +39,10 @@ function setStatus(message, isError = false) {
 }
 
 function populateSelects() {
+  for (const count of STATION_COUNTS) {
+    els.stationCount.append(new Option(String(count), String(count)));
+  }
+  els.stationCount.value = String(DEFAULT_STATION_COUNT);
   for (const { hours, label } of RANGES) {
     els.range.append(new Option(label, String(hours)));
   }
@@ -71,7 +77,7 @@ async function loadReadings() {
 
 // Recomputes the nearest stations for the current home; reloads data only when the set changed.
 async function refreshStations() {
-  const nearest = nearestStations(state.home, state.catalog, STATION_COUNT);
+  const nearest = nearestStations(state.home, state.catalog, state.stationCount);
   const changed = nearest.map((s) => s.id).join() !== state.stations.map((s) => s.id).join();
   if (changed) {
     state.stations = nearest;
@@ -198,6 +204,10 @@ async function init() {
   els.address.value = DEFAULT_ADDRESS;
   els.addressForm.addEventListener('submit', handleAddressSubmit);
   els.range.addEventListener('change', loadReadings);
+  els.stationCount.addEventListener('change', () => {
+    state.stationCount = Number(els.stationCount.value);
+    refreshStations();
+  });
   els.metric.addEventListener('change', render);
 
   setStatus('Stations laden…');
