@@ -68,3 +68,8 @@ td {
   opacity: 0.4;
   text-decoration: line-through;
 }
+
+.extreme {
+  font-weight: bold;
+  background: rgba(56, 161, 105, 0.25);
+}

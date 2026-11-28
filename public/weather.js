@@ -45,13 +45,17 @@ export function computeWeights(home, stations) {
 
 const normalizeDegrees = (degrees) => ((degrees % 360) + 360) % 360;
 
-// Returns the most recent numeric value of a metric in a station's readings, or null.
-export function latestValue(points, metric) {
-  for (let i = points.length - 1; i >= 0; i--) {
-    const value = points[i].primary?.[metric.key];
-    if (typeof value === 'number' && !Number.isNaN(value)) return value;
+// Returns the lowest and highest numeric value of a metric in a station's readings, or null.
+export function rangeStats(points, metric) {
+  let min = null;
+  let max = null;
+  for (const point of points) {
+    const value = point.primary?.[metric.key];
+    if (typeof value !== 'number' || Number.isNaN(value)) continue;
+    min = min === null ? value : Math.min(min, value);
+    max = max === null ? value : Math.max(max, value);
   }
-  return null;
+  return min === null ? null : { min, max };
 }
 
 // readings: { [stationId]: [{ timestamp, primary: { dt, dws, ... } }] }
