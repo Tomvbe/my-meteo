@@ -155,7 +155,10 @@ function renderChart(series, metric) {
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
-        scales: { x: { ticks: { maxTicksLimit: 12, autoSkip: true } } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 12, autoSkip: true } },
+          y: { ticks: { maxTicksLimit: 8 }, grid: { display: true, color: 'rgba(128, 128, 128, 0.4)', lineWidth: 1 } },
+        },
       },
     });
     return;
