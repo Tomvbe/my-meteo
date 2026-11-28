@@ -45,6 +45,13 @@ export function computeWeights(home, stations) {
 
 const normalizeDegrees = (degrees) => ((degrees % 360) + 360) % 360;
 
+const COMPASS_POINTS = ['N', 'NNO', 'NO', 'ONO', 'O', 'OZO', 'ZO', 'ZZO', 'Z', 'ZZW', 'ZW', 'WZW', 'W', 'WNW', 'NW', 'NNW'];
+
+// Maps degrees to the nearest of the 16 Dutch compass points (N, NNO, NO, …).
+export function compassPoint(degrees) {
+  return COMPASS_POINTS[Math.round(normalizeDegrees(degrees) / 22.5) % COMPASS_POINTS.length];
+}
+
 // Returns the lowest and highest numeric value of a metric in a station's readings, or null.
 export function rangeStats(points, metric) {
   let min = null;

@@ -1,6 +1,6 @@
 import { DEFAULT_ADDRESS, DEFAULT_HOME, DEFAULT_STATION_COUNT, RANGES, STATION_COUNTS } from './config.js';
 import { fetchGraph, fetchStationCatalog, geocode } from './api.js';
-import { METRICS, computeWeights, haversineKm, nearestStations, rangeStats, weightedSeries } from './weather.js';
+import { METRICS, compassPoint, computeWeights, haversineKm, nearestStations, rangeStats, weightedSeries } from './weather.js';
 
 const els = {
   addressForm: document.querySelector('#address-form'),
@@ -26,6 +26,7 @@ const state = {
   chart: null,
   axisTimes: [],
   daysMode: false,
+  circular: false,
 };
 
 const timeFormat = new Intl.DateTimeFormat('nl-BE', {
@@ -89,6 +90,10 @@ async function refreshStations() {
   }
 }
 
+function formatValue(value, metric) {
+  return metric.circular ? compassPoint(value) : value.toFixed(1);
+}
+
 function renderStationTable(weights, metric) {
   els.minHeader.textContent = `Min (${metric.unit})`;
   els.maxHeader.textContent = `Max (${metric.unit})`;
@@ -117,10 +122,10 @@ function renderStationTable(weights, metric) {
       const share = document.createElement('td');
       share.textContent = hidden || !weight ? '–' : `${(weight.weight * 100).toFixed(1)} %`;
       const min = document.createElement('td');
-      min.textContent = range ? range.min.toFixed(1) : '–';
+      min.textContent = range ? formatValue(range.min, metric) : '–';
       min.classList.toggle('extreme', !hidden && range !== null && range.min === lowest);
       const max = document.createElement('td');
-      max.textContent = range ? range.max.toFixed(1) : '–';
+      max.textContent = range ? formatValue(range.max, metric) : '–';
       max.classList.toggle('extreme', !hidden && range !== null && range.max === highest);
 
       const toggleCell = document.createElement('td');
@@ -154,6 +159,14 @@ function tickLabel(time, daysMode) {
   return date.getHours() % 3 === 0 ? hourFormat.format(date) : '';
 }
 
+function applyYAxisMode(chart, circular) {
+  const y = chart.options.scales.y;
+  y.min = circular ? 0 : undefined;
+  y.max = circular ? 360 : undefined;
+  y.ticks.stepSize = circular ? 45 : undefined;
+  y.ticks.maxTicksLimit = circular ? 9 : 8;
+}
+
 function renderChart(series, metric) {
   const labels = series.map(({ time }) => timeFormat.format(new Date(time)));
   const data = series.map(({ value }) => Number(value.toFixed(2)));
@@ -161,6 +174,7 @@ function renderChart(series, metric) {
 
   state.axisTimes = series.map(({ time }) => time);
   state.daysMode = Number(els.range.value) > 24;
+  state.circular = Boolean(metric.circular);
 
   if (!state.chart) {
     state.chart = new Chart(els.chart, {
@@ -171,6 +185,16 @@ function renderChart(series, metric) {
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) =>
+                state.circular
+                  ? `${compassPoint(ctx.parsed.y)} (${Math.round(ctx.parsed.y)}°)`
+                  : `${ctx.dataset.label}: ${ctx.formattedValue}`,
+            },
+          },
+        },
         scales: {
           x: {
             ticks: {
@@ -179,14 +203,19 @@ function renderChart(series, metric) {
               callback: (_, index) => tickLabel(state.axisTimes[index], state.daysMode),
             },
           },
-          y: { ticks: { maxTicksLimit: 8 }, grid: { display: true, color: 'rgba(128, 128, 128, 0.4)', lineWidth: 1 } },
+          y: {
+            ticks: { callback: (value) => (state.circular ? compassPoint(value) : value) },
+            grid: { display: true, color: 'rgba(128, 128, 128, 0.4)', lineWidth: 1 },
+          },
         },
       },
     });
+    applyYAxisMode(state.chart, state.circular);
     return;
   }
   state.chart.data.labels = labels;
   state.chart.data.datasets = [dataset];
+  applyYAxisMode(state.chart, state.circular);
   state.chart.update();
 }
 

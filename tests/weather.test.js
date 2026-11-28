@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { METRICS, computeWeights, haversineKm, nearestStations, rangeStats, weightedSeries } from '../public/weather.js';
+import { METRICS, computeWeights, compassPoint, haversineKm, nearestStations, rangeStats, weightedSeries } from '../public/weather.js';
 
 const leefdaal = { lat: 50.8473, lon: 4.5912 };
 const near = { id: 'near', name: 'Near', lat: 50.85, lon: 4.59 };
@@ -64,6 +64,15 @@ test('rangeStats returns the lowest and highest numeric value, skipping nulls', 
 
   assert.deepEqual(rangeStats(points, METRICS.temperature), { min: -2, max: 9 });
   assert.equal(rangeStats([], METRICS.temperature), null);
+});
+
+test('compassPoint maps degrees to Dutch compass points', () => {
+  assert.equal(compassPoint(0), 'N');
+  assert.equal(compassPoint(350), 'N');
+  assert.equal(compassPoint(45), 'NO');
+  assert.equal(compassPoint(100), 'O');
+  assert.equal(compassPoint(185), 'Z');
+  assert.equal(compassPoint(-90), 'W');
 });
 
 test('weightedSeries averages wind direction circularly across 0°', () => {
