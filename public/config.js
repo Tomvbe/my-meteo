@@ -14,3 +14,8 @@ export const RANGES = [
   { hours: 24 * 3, label: 'Laatste 3 dagen' },
   { hours: 24 * 7, label: 'Laatste 7 dagen' },
 ];
+
+// Meetdata wordt altijd voor de langste periode opgehaald en lokaal ingekort.
+export const HISTORY_HOURS = 24 * 7;
+export const GRAPH_CACHE_MS = 10 * 60 * 1000;
+export const CATALOG_CACHE_MS = 24 * 60 * 60 * 1000;

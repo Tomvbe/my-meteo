@@ -1,5 +1,5 @@
 import { DEFAULT_ADDRESS, DEFAULT_HOME, DEFAULT_STATION_COUNT, RANGES, STATION_COUNTS } from './config.js';
-import { fetchGraph, fetchStationCatalog, geocode } from './api.js';
+import { fetchStationCatalog, fetchStationGraph, geocode } from './api.js';
 import { METRICS, compassPoint, computeWeights, haversineKm, nearestStations, rangeStats, weightedSeries } from './weather.js';
 
 const els = {
@@ -57,19 +57,21 @@ function populateSelects() {
 async function loadReadings() {
   const selected = state.stations;
   const hours = Number(els.range.value);
-  const end = new Date();
-  const start = new Date(end.getTime() - hours * 60 * 60 * 1000);
-
   setStatus('Meetdata ophalen…');
   try {
-    const results = await Promise.allSettled(selected.map((s) => fetchGraph(s.id, start, end)));
+    const results = await Promise.allSettled(selected.map((s) => fetchStationGraph(s.id)));
     if (selected !== state.stations) return;
 
     const failed = results.filter((r) => r.status === 'rejected').length;
     if (failed === results.length) throw new Error('geen enkel station antwoordde');
 
+    const cutoff = Date.now() - hours * 60 * 60 * 1000;
     state.readings = Object.fromEntries(
-      selected.flatMap((s, i) => (results[i].status === 'fulfilled' ? [[s.id, results[i].value]] : [])),
+      selected.flatMap((s, i) =>
+        results[i].status === 'fulfilled'
+          ? [[s.id, results[i].value.filter((p) => Date.parse(p.timestamp) >= cutoff)]]
+          : [],
+      ),
     );
     setStatus(failed ? `${failed} van ${results.length} stations gaven geen data.` : '');
     render();
