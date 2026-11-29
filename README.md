@@ -69,4 +69,4 @@ Pushen naar `main` deployt de site automatisch naar GitHub Pages via `.github/wo
 - `wow.meteo.be/api/v2/observation`: alle stations met coördinaten
 - `nominatim.openstreetmap.org`: adres naar coördinaten
 
-Alle bronnen worden direct vanuit de browser opgehaald; er is geen backend en geen cache.
+Alle bronnen worden direct vanuit de browser opgehaald; er is geen backend. Meetdata wordt in IndexedDB per station bewaard (incrementeel: alleen het ontbrekende stuk wordt opgehaald), de stationlijst 24 u in localStorage.

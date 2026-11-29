@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/weather.test.js",
+    "test": "node --test tests/weather.test.js tests/api.test.js",
     "serve": "python3 -m http.server -d public 8000"
   }
 }
