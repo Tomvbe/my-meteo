@@ -62,6 +62,44 @@ button {
   flex-wrap: nowrap;
 }
 
+.address-field {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.address-field input[type='text'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding-right: 2.5rem;
+}
+
+.clear-button {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  border: none;
+  background: transparent;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.clear-button[hidden] {
+  display: none;
+}
+
+.clear-button:hover,
+.clear-button:focus-visible {
+  opacity: 1;
+}
+
 input[type='text'] {
   flex: 1 1 auto;
   min-width: 0;

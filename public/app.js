@@ -5,6 +5,7 @@ import { METRICS, compassPoint, computeWeights, haversineKm, nearestStations, ra
 const els = {
   addressForm: document.querySelector('#address-form'),
   address: document.querySelector('#address'),
+  clearAddress: document.querySelector('#clear-address'),
   range: document.querySelector('#range'),
   stationCount: document.querySelector('#station-count'),
   metric: document.querySelector('#metric'),
@@ -299,6 +300,16 @@ async function init() {
   populateSelects();
   els.address.value = state.homeLabel ?? DEFAULT_ADDRESS;
   els.addressForm.addEventListener('submit', handleAddressSubmit);
+  const updateClearButton = () => {
+    els.clearAddress.hidden = els.address.value === '';
+  };
+  els.address.addEventListener('input', updateClearButton);
+  els.clearAddress.addEventListener('click', () => {
+    els.address.value = '';
+    updateClearButton();
+    els.address.focus();
+  });
+  updateClearButton();
   els.range.addEventListener('change', () => {
     state.range = Number(els.range.value);
     saveSettings();

@@ -15,7 +15,10 @@
       <p id="home" class="muted"></p>
 
       <form id="address-form" class="controls">
-        <input id="address" type="text" placeholder="Adres of postcode" aria-label="Adres" />
+        <div class="address-field">
+          <input id="address" type="text" placeholder="Adres of postcode" aria-label="Adres" />
+          <button id="clear-address" type="button" class="clear-button" aria-label="Wis adres" hidden>×</button>
+        </div>
         <button type="submit">Zoek adres</button>
       </form>
 
