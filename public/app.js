@@ -18,9 +18,12 @@ const els = {
 
 const state = {
   home: DEFAULT_HOME,
+  homeLabel: null,
   catalog: [],
   stations: [],
   stationCount: DEFAULT_STATION_COUNT,
+  range: RANGES[0].hours,
+  metric: 'temperature',
   hidden: new Set(),
   readings: {},
   chart: null,
@@ -28,6 +31,8 @@ const state = {
   daysMode: false,
   circular: false,
 };
+
+const SETTINGS_KEY = 'my-meteo:settings';
 
 const timeFormat = new Intl.DateTimeFormat('nl-BE', {
   day: '2-digit',
@@ -41,18 +46,55 @@ function setStatus(message, isError = false) {
   els.status.classList.toggle('error', isError);
 }
 
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (STATION_COUNTS.includes(saved.stationCount)) state.stationCount = saved.stationCount;
+    if (RANGES.some((r) => r.hours === saved.range)) state.range = saved.range;
+    if (saved.metric in METRICS) state.metric = saved.metric;
+    if (Number.isFinite(saved.home?.lat) && Number.isFinite(saved.home?.lon)) {
+      state.home = { lat: saved.home.lat, lon: saved.home.lon };
+      state.homeLabel = saved.homeLabel;
+    }
+    if (Array.isArray(saved.hidden)) state.hidden = new Set(saved.hidden);
+  } catch {
+    // No or invalid settings: keep the defaults.
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        stationCount: state.stationCount,
+        range: state.range,
+        metric: state.metric,
+        home: { lat: state.home.lat, lon: state.home.lon },
+        homeLabel: state.homeLabel,
+        hidden: [...state.hidden],
+      }),
+    );
+  } catch {
+    // Storage unavailable: selections simply won't persist.
+  }
+}
+
 function populateSelects() {
   for (const count of STATION_COUNTS) {
     els.stationCount.append(new Option(String(count), String(count)));
   }
-  els.stationCount.value = String(DEFAULT_STATION_COUNT);
+  els.stationCount.value = String(state.stationCount);
   for (const { hours, label } of RANGES) {
     els.range.append(new Option(label, String(hours)));
   }
+  els.range.value = String(state.range);
   for (const [id, metric] of Object.entries(METRICS)) {
     els.metric.append(new Option(`${metric.label} (${metric.unit})`, id));
   }
+  els.metric.value = state.metric;
 }
+
 
 async function loadReadings() {
   const selected = state.stations;
@@ -142,6 +184,7 @@ function renderStationTable(weights, metric) {
 function toggleStation(id) {
   if (state.hidden.has(id)) state.hidden.delete(id);
   else state.hidden.add(id);
+  saveSettings();
   render();
 }
 
@@ -243,6 +286,7 @@ async function handleAddressSubmit(event) {
     }
     state.home = hit;
     state.homeLabel = hit.displayName;
+    saveSettings();
     setStatus('');
     await refreshStations();
   } catch (error) {
@@ -251,15 +295,25 @@ async function handleAddressSubmit(event) {
 }
 
 async function init() {
+  loadSettings();
   populateSelects();
-  els.address.value = DEFAULT_ADDRESS;
+  els.address.value = state.homeLabel ?? DEFAULT_ADDRESS;
   els.addressForm.addEventListener('submit', handleAddressSubmit);
-  els.range.addEventListener('change', loadReadings);
+  els.range.addEventListener('change', () => {
+    state.range = Number(els.range.value);
+    saveSettings();
+    loadReadings();
+  });
   els.stationCount.addEventListener('change', () => {
     state.stationCount = Number(els.stationCount.value);
+    saveSettings();
     refreshStations();
   });
-  els.metric.addEventListener('change', render);
+  els.metric.addEventListener('change', () => {
+    state.metric = els.metric.value;
+    saveSettings();
+    render();
+  });
 
   setStatus('Stations laden…');
   try {
@@ -269,14 +323,16 @@ async function init() {
     return;
   }
 
-  try {
-    const hit = await geocode(DEFAULT_ADDRESS);
-    if (hit) {
-      state.home = hit;
-      state.homeLabel = hit.displayName;
+  if (!state.homeLabel) {
+    try {
+      const hit = await geocode(DEFAULT_ADDRESS);
+      if (hit) {
+        state.home = hit;
+        state.homeLabel = hit.displayName;
+      }
+    } catch {
+      // Geocoding is optional: fall back to the built-in coordinates.
     }
-  } catch {
-    // Geocoding is optional: fall back to the built-in coordinates.
   }
 
   await refreshStations();
