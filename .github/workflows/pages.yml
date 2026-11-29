@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: pages
@@ -20,9 +21,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      # Unique per run and attempt, so re-runs never find two artifacts with the same name.
-      ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,11 +28,18 @@ jobs:
           node-version: 22
       - run: npm test
       - uses: actions/configure-pages@v5
+      # Re-runs keep artifacts of earlier attempts; deploy-pages fails when two share the name.
+      - name: Delete Pages artifacts from earlier attempts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "github-pages") | .id' |
+            while read -r id; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            done
       - uses: actions/upload-pages-artifact@v3
         with:
-          name: ${{ env.ARTIFACT_NAME }}
           path: public
       - id: deployment
         uses: actions/deploy-pages@v4
-        with:
-          artifact_name: ${{ env.ARTIFACT_NAME }}
