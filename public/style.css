@@ -127,6 +127,29 @@ input[type='text'] {
   cursor: grabbing;
 }
 
+.chart-tooltip {
+  min-height: 3.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  visibility: hidden;
+}
+
+.chart-tooltip.visible {
+  visibility: visible;
+}
+
+.chart-tooltip-title {
+  font-weight: bold;
+}
+
+.chart-tooltip-swatch {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  border-radius: 2px;
+}
+
 #reset-period[hidden] {
   display: none;
 }

@@ -20,6 +20,7 @@ const els = {
   minHeader: document.querySelector('#min-header'),
   maxHeader: document.querySelector('#max-header'),
   chart: document.querySelector('#chart'),
+  tooltip: document.querySelector('#tooltip'),
 };
 
 const state = {
@@ -220,6 +221,56 @@ function roundValue(value) {
   return value === null ? null : Number(value.toFixed(2));
 }
 
+function tooltipValue(ctx) {
+  return state.circular
+    ? `${compassPoint(ctx.parsed.y)} (${Math.round(ctx.parsed.y)}°)`
+    : `${ctx.dataset.label}: ${ctx.formattedValue}`;
+}
+
+// Toont de waarden van het aangewezen tijdstip onder de grafiek, zodat de grafiek zelf vrij blijft.
+function renderTooltip({ tooltip }) {
+  if (tooltip.opacity === 0) {
+    els.tooltip.classList.remove('visible');
+    return;
+  }
+
+  const title = document.createElement('div');
+  title.className = 'chart-tooltip-title';
+  title.textContent = tooltip.title.join(' ');
+
+  const rows = tooltip.dataPoints.map((ctx) => {
+    const row = document.createElement('div');
+    const swatch = document.createElement('span');
+    swatch.className = 'chart-tooltip-swatch';
+    swatch.style.backgroundColor = ctx.dataset.borderColor;
+    row.append(swatch, tooltipValue(ctx));
+    return row;
+  });
+
+  els.tooltip.replaceChildren(title, ...rows);
+  els.tooltip.classList.add('visible');
+}
+
+// Tekent een verticale stippellijn op het aangewezen tijdstip.
+const hoverLinePlugin = {
+  id: 'hoverLine',
+  afterDraw(chart) {
+    const active = chart.getActiveElements();
+    if (active.length === 0) return;
+
+    const { ctx, chartArea } = chart;
+    const x = active[0].element.x;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(128, 128, 128, 0.8)';
+    ctx.beginPath();
+    ctx.moveTo(x, chartArea.top);
+    ctx.lineTo(x, chartArea.bottom);
+    ctx.stroke();
+    ctx.restore();
+  },
+};
+
 function renderChart(series, smoothed, metric) {
   const labels = series.map(({ time }) => timeFormat.format(new Date(time)));
   const data = series.map(({ value }) => roundValue(value));
@@ -254,20 +305,14 @@ function renderChart(series, smoothed, metric) {
     state.chart = new Chart(els.chart, {
       type: 'line',
       data: { labels, datasets },
+      plugins: [hoverLinePlugin],
       options: {
         animation: false,
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          tooltip: {
-            callbacks: {
-              label: (ctx) =>
-                state.circular
-                  ? `${compassPoint(ctx.parsed.y)} (${Math.round(ctx.parsed.y)}°)`
-                  : `${ctx.dataset.label}: ${ctx.formattedValue}`,
-            },
-          },
+          tooltip: { enabled: false, external: renderTooltip },
         },
         scales: {
           x: {
