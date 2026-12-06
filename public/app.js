@@ -316,6 +316,7 @@ function renderChart(series, smoothed, metric) {
         },
         scales: {
           x: {
+            grid: { display: false },
             ticks: {
               autoSkip: false,
               maxRotation: 0,
