@@ -1,6 +1,6 @@
 import { DEFAULT_ADDRESS, DEFAULT_HOME, DEFAULT_RANGE_HOURS, DEFAULT_STATION_COUNT, HISTORY_HOURS, RANGES, STATION_COUNTS } from './config.js';
 import { fetchStationCatalog, fetchStationReadings, geocode } from './api.js';
-import { METRICS, compassPoint, computeWeights, haversineKm, nearestStations, rangeStats, seriesAverage, weightedSeries } from './weather.js';
+import { METRICS, compassPoint, computeWeights, haversineKm, movingAverage, nearestStations, rangeStats, seriesAverage, weightedSeries } from './weather.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -213,20 +213,36 @@ function applyYAxisMode(chart, circular) {
   y.ticks.maxTicksLimit = circular ? 9 : 8;
 }
 
-function renderChart(series, metric) {
+function roundValue(value) {
+  return value === null ? null : Number(value.toFixed(2));
+}
+
+function renderChart(series, smoothed, metric) {
   const labels = series.map(({ time }) => timeFormat.format(new Date(time)));
-  const data = series.map(({ value }) => Number(value.toFixed(2)));
+  const data = series.map(({ value }) => roundValue(value));
   const dataset = { label: `${metric.label} (${metric.unit})`, data, borderColor: '#2b6cb0', pointRadius: 0, borderWidth: 2, tension: 0.2 };
-  const average = seriesAverage(series, metric);
-  const averageDataset = {
-    label: `Gemiddelde periode (${metric.unit})`,
-    data: series.map(() => (average === null ? null : Number(average.toFixed(2)))),
-    borderColor: '#d69e2e',
-    borderDash: [6, 6],
-    borderWidth: 2,
-    pointRadius: 0,
-  };
-  const datasets = [dataset, averageDataset];
+  const datasets = metric.rawLine === false ? [] : [dataset];
+  if (smoothed) {
+    datasets.push({
+      label: `Voortschrijdend gemiddelde ${metric.smoothing.label} (${metric.unit})`,
+      data: smoothed.map(({ value }) => roundValue(value)),
+      borderColor: '#38a169',
+      pointRadius: 0,
+      borderWidth: 2,
+      spanGaps: true,
+    });
+  }
+  if (metric.periodAverage !== false) {
+    const average = seriesAverage(series, metric);
+    datasets.push({
+      label: `Gemiddelde periode (${metric.unit})`,
+      data: series.map(() => roundValue(average)),
+      borderColor: '#d69e2e',
+      borderDash: [6, 6],
+      borderWidth: 2,
+      pointRadius: 0,
+    });
+  }
 
   state.axisTimes = series.map(({ time }) => time);
   state.circular = Boolean(metric.circular);
@@ -310,11 +326,15 @@ function render() {
   const metric = METRICS[els.metric.value];
   const period = currentWindow();
   const readings = readingsInWindow(period);
+  const inPeriod = ({ time }) => time >= period.from && time <= period.to;
+  // Het voortschrijdend gemiddelde gebruikt ook data vóór het venster, dus eerst over de volledige historie rekenen.
+  const full = weightedSeries(state.readings, weightById, metric);
+  const smoothed = metric.smoothing ? movingAverage(full, metric.smoothing.minutes * 60 * 1000, metric).filter(inPeriod) : null;
 
   els.home.textContent = `Adres: ${state.homeLabel ?? DEFAULT_ADDRESS}`;
   renderPeriod(period);
   renderStationTable(weights, metric, readings);
-  renderChart(weightedSeries(readings, weightById, metric), metric);
+  renderChart(full.filter(inPeriod), smoothed, metric);
 }
 
 // Slepen over de grafiek verschuift de periode in de tijd (muis of vinger), zonder extra netwerkverkeer.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { METRICS, computeWeights, compassPoint, haversineKm, nearestStations, rangeStats, seriesAverage, weightedSeries } from '../public/weather.js';
+import { METRICS, computeWeights, compassPoint, haversineKm, nearestStations, rangeStats, seriesAverage, weightedSeries, movingAverage } from '../public/weather.js';
 
 const leefdaal = { lat: 50.8473, lon: 4.5912 };
 const near = { id: 'near', name: 'Near', lat: 50.85, lon: 4.59 };
@@ -106,4 +106,26 @@ test('seriesAverage averages wind direction circularly across 0°', () => {
 
 test('seriesAverage returns null for an empty series', () => {
   assert.equal(seriesAverage([], METRICS.temperature), null);
+});
+
+test('movingAverage averages the trailing window and stays null until it is full', () => {
+  const minute = 60 * 1000;
+  const series = Array.from({ length: 10 }, (_, i) => ({ time: i * minute, value: i * 10 }));
+  const result = movingAverage(series, 4 * minute, METRICS.temperature);
+
+  assert.equal(result[3].value, null);
+  assert.equal(result[4].value, 25);
+  assert.equal(result[9].value, 75);
+});
+
+test('movingAverage averages wind direction circularly across 0°', () => {
+  const minute = 60 * 1000;
+  const series = [
+    { time: -2 * minute, value: 0 },
+    { time: -minute, value: 350 },
+    { time: 0, value: 10 },
+  ];
+  const average = movingAverage(series, 2 * minute, METRICS.windDirection)[2].value;
+
+  assert.ok(Math.abs(((average + 180) % 360) - 180) < 1e-9, `got ${average}`);
 });

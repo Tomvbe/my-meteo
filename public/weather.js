@@ -1,11 +1,11 @@
 export const METRICS = {
-  temperature: { key: 'dt', label: 'Temperatuur', unit: '°C' },
-  windSpeed: { key: 'dws', label: 'Windsnelheid', unit: 'km/u' },
-  windDirection: { key: 'dwd', label: 'Windrichting', unit: '°', circular: true },
-  rainAccumulated: { key: 'dra', label: 'Neerslag', unit: 'mm' },
-  pressure: { key: 'dm', label: 'Luchtdruk', unit: 'hPa' },
-  humidity: { key: 'dh', label: 'Luchtvochtigheid', unit: '%' },
-  solarRadiation: { key: 'dsr', label: 'Zonnestraling', unit: 'W/m²' },
+  temperature: { key: 'dt', label: 'Temperatuur', unit: '°C', smoothing: { minutes: 24 * 60, label: '24 u' } },
+  windSpeed: { key: 'dws', label: 'Windsnelheid', unit: 'km/u', smoothing: { minutes: 30, label: '30 min' } },
+  windDirection: { key: 'dwd', label: 'Windrichting', unit: '°', circular: true, rawLine: false, smoothing: { minutes: 30, label: '30 min' } },
+  rainAccumulated: { key: 'dra', label: 'Neerslag', unit: 'mm', periodAverage: false },
+  pressure: { key: 'dm', label: 'Luchtdruk', unit: 'hPa', smoothing: { minutes: 24 * 60, label: '24 u' } },
+  humidity: { key: 'dh', label: 'Luchtvochtigheid', unit: '%', smoothing: { minutes: 24 * 60, label: '24 u' } },
+  solarRadiation: { key: 'dsr', label: 'Zonnestraling', unit: 'W/m²', periodAverage: false },
 };
 
 const EARTH_RADIUS_KM = 6371;
@@ -73,6 +73,42 @@ export function seriesAverage(series, metric) {
     return normalizeDegrees((Math.atan2(sin, cos) * 180) / Math.PI);
   }
   return series.reduce((sum, { value }) => sum + value, 0) / series.length;
+}
+
+// Trailing moving average over the last windowMs of a [{ time, value }] series (sorted by time).
+// Returns null until the series covers a full window, so a partial average is never shown.
+export function movingAverage(series, windowMs, metric) {
+  const origin = series[0]?.time;
+  let start = 0;
+  let sum = 0;
+  let sin = 0;
+  let cos = 0;
+
+  return series.map(({ time, value }, i) => {
+    if (metric.circular) {
+      sin += Math.sin(toRadians(value));
+      cos += Math.cos(toRadians(value));
+    } else {
+      sum += value;
+    }
+    while (series[start].time <= time - windowMs) {
+      const old = series[start].value;
+      if (metric.circular) {
+        sin -= Math.sin(toRadians(old));
+        cos -= Math.cos(toRadians(old));
+      } else {
+        sum -= old;
+      }
+      start++;
+    }
+    if (time - origin < windowMs) return { time, value: null };
+
+    const count = i - start + 1;
+    const average = metric.circular
+      ? normalizeDegrees((Math.atan2(sin, cos) * 180) / Math.PI)
+      : sum / count;
+    return { time, value: average };
+  });
 }
 
 // readings: { [stationId]: [{ timestamp, primary: { dt, dws, ... } }] }
