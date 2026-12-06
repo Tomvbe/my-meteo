@@ -13,7 +13,8 @@ const els = {
   metric: document.querySelector('#metric'),
   status: document.querySelector('#status'),
   home: document.querySelector('#home'),
-  period: document.querySelector('#period'),
+  periodFrom: document.querySelector('#period-from'),
+  periodUntil: document.querySelector('#period-until'),
   resetPeriod: document.querySelector('#reset-period'),
   stationsBody: document.querySelector('#stations tbody'),
   minHeader: document.querySelector('#min-header'),
@@ -196,11 +197,13 @@ function toggleStation(id) {
 const dayFormat = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: '2-digit', month: '2-digit' });
 const hourFormat = new Intl.DateTimeFormat('nl-BE', { hour: '2-digit', minute: '2-digit' });
 
-// Labels per periode: 1 u elk kwartier, 24 u elke 3 u op hele uren, langer: alleen middernacht met de dag.
+// Labels per periode: 1 u elk kwartier, 24 u elke 3 u op hele uren, week: elke middernacht met de dag,
+// maand: elke 7 dagen (dag 7, 14, 21, 28) zodat de as leesbaar blijft.
 function tickLabel(time, rangeHours) {
   const date = new Date(time);
   if (rangeHours <= 1) return date.getMinutes() % 15 === 0 ? hourFormat.format(date) : '';
   if (date.getMinutes() !== 0) return '';
+  if (rangeHours > 24 * 7) return date.getHours() === 0 && date.getDate() % 7 === 0 ? dayFormat.format(date) : '';
   if (rangeHours > 24) return date.getHours() === 0 ? dayFormat.format(date) : '';
   return date.getHours() % 3 === 0 ? hourFormat.format(date) : '';
 }
@@ -313,7 +316,8 @@ function readingsInWindow({ from, to }) {
 }
 
 function renderPeriod(period) {
-  els.period.textContent = `Periode: ${timeFormat.format(period.from)} – ${timeFormat.format(period.to)}`;
+  els.periodFrom.textContent = `Van ${timeFormat.format(period.from)}`;
+  els.periodUntil.textContent = `Tot ${timeFormat.format(period.to)}`;
   els.resetPeriod.hidden = state.offsetHours === 0;
 }
 
