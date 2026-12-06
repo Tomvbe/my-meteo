@@ -1,4 +1,4 @@
-import { API_BASE, CATALOG_CACHE_MS, HISTORY_HOURS } from './config.js';
+import { API_BASE, CATALOG_CACHE_MS, HISTORY_HOURS, MAX_REQUEST_HOURS } from './config.js';
 
 const CATALOG_KEY = 'my-meteo:catalog';
 const DB_NAME = 'my-meteo';
@@ -6,6 +6,8 @@ const DB_VERSION = 1;
 const HOUR_MS = 60 * 60 * 1000;
 const SLOT_MS = 5 * 60 * 1000;
 const OVERLAP_MS = 2 * SLOT_MS;
+const HISTORY_MS = HISTORY_HOURS * HOUR_MS;
+const MAX_REQUEST_MS = MAX_REQUEST_HOURS * HOUR_MS;
 const pendingSyncs = new Map();
 let dbPromise = null;
 
@@ -42,35 +44,47 @@ function writeCatalogCache(data) {
   }
 }
 
-// Returns the readings of one station for the last `hours`. Missing data is fetched from
-// the API and stored in IndexedDB, so only the uncovered part is requested on later calls.
-export async function fetchStationReadings(id, hours) {
-  const to = Date.now();
-  const from = to - hours * HOUR_MS;
+// Returns the readings of one station for the last HISTORY_HOURS. Missing data is fetched from
+// the API in chunks of at most MAX_REQUEST_HOURS and stored in IndexedDB, so only the uncovered
+// part is requested on later calls.
+export async function fetchStationReadings(id) {
+  const to = floorSlot(Date.now());
+  const from = to - HISTORY_MS;
 
   let db;
   try {
     db = await openDb();
   } catch {
-    // IndexedDB unavailable: fetch the window directly without storing it.
-    const points = await fetchWindow(id, floorSlot(from), floorSlot(to));
-    return points.filter((p) => Date.parse(p.timestamp) >= from);
+    // IndexedDB unavailable: fetch the history directly without storing it.
+    return fetchWindows(id, splitWindow(from, to));
   }
 
   await syncOnce(db, id);
-  return readWindow(db, id, floorSlot(from), to);
+  return readWindow(db, id, from, Date.now());
 }
 
-// Decides which API window is missing for a station. Returns null when coverage is up to date.
-// A gap longer than HISTORY_HOURS is not backfilled: coverage restarts at the last HISTORY_HOURS.
-export function planFetch(coverage, end) {
-  if (coverage && coverage.coveredTo >= end) return null;
-
-  const historyStart = end - HISTORY_HOURS * HOUR_MS;
-  if (!coverage || coverage.coveredTo < historyStart) {
-    return { from: historyStart, coveredFrom: historyStart };
+// Splits a period into consecutive windows of at most MAX_REQUEST_HOURS.
+export function splitWindow(from, to) {
+  const windows = [];
+  for (let start = from; start < to; start += MAX_REQUEST_MS) {
+    windows.push({ from: start, to: Math.min(start + MAX_REQUEST_MS, to) });
   }
-  return { from: coverage.coveredTo - OVERLAP_MS, coveredFrom: coverage.coveredFrom };
+  return windows;
+}
+
+// Decides which API windows are missing for a station over [from, to]. Returns null when
+// coverage is up to date. Coverage is one contiguous interval: a window that does not
+// overlap it restarts coverage, so no gap is ever recorded as covered.
+export function planFetch(coverage, from, to) {
+  if (!coverage || coverage.coveredTo < from || coverage.coveredFrom > from) {
+    return { windows: splitWindow(from, to), coverage: { coveredFrom: from, coveredTo: to } };
+  }
+  if (coverage.coveredTo >= to) return null;
+
+  return {
+    windows: splitWindow(coverage.coveredTo - OVERLAP_MS, to),
+    coverage: { coveredFrom: coverage.coveredFrom, coveredTo: to },
+  };
 }
 
 function floorSlot(ms) {
@@ -85,13 +99,19 @@ function syncOnce(db, id) {
 }
 
 async function syncStation(db, id) {
-  const end = floorSlot(Date.now());
+  const to = floorSlot(Date.now());
+  const from = to - HISTORY_MS;
   const coverage = await readCoverage(db, id);
-  const plan = planFetch(coverage, end);
+  const plan = planFetch(coverage, from, to);
   if (!plan) return;
 
-  const points = await fetchWindow(id, plan.from, end);
-  await writeSync(db, points, { stationId: id, coveredFrom: plan.coveredFrom, coveredTo: end });
+  const points = await fetchWindows(id, plan.windows);
+  await writeSync(db, points, { stationId: id, ...plan.coverage });
+}
+
+async function fetchWindows(id, windows) {
+  const results = await Promise.all(windows.map((w) => fetchWindow(id, w.from, w.to)));
+  return results.flat();
 }
 
 async function fetchWindow(id, from, to) {

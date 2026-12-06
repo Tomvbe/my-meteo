@@ -10,11 +10,14 @@ export const DEFAULT_ADDRESS = 'Leefdaal 3061, België';
 export const DEFAULT_HOME = { lat: 50.8473, lon: 4.5912 };
 
 export const RANGES = [
-  { hours: 24, label: 'Laatste 24 u' },
-  { hours: 24 * 3, label: 'Laatste 3 dagen' },
-  { hours: 24 * 7, label: 'Laatste 7 dagen' },
+  { hours: 1, label: 'Uur' },
+  { hours: 24, label: 'Dag' },
+  { hours: 24 * 7, label: 'Week' },
 ];
+export const DEFAULT_RANGE_HOURS = 24;
 
-// Meetdata wordt altijd voor de langste periode opgehaald en lokaal ingekort.
-export const HISTORY_HOURS = 24 * 7;
+// Meetdata wordt altijd voor de maximale terugkijkperiode opgehaald en lokaal ingekort.
+export const HISTORY_HOURS = 24 * 28;
+// Een API-aanvraag haalt nooit meer dan deze periode op.
+export const MAX_REQUEST_HOURS = 24 * 14;
 export const CATALOG_CACHE_MS = 24 * 60 * 60 * 1000;

@@ -118,6 +118,19 @@ input[type='text'] {
   height: 360px;
 }
 
+#chart {
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+#chart.panning {
+  cursor: grabbing;
+}
+
+#reset-period[hidden] {
+  display: none;
+}
+
 .table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;

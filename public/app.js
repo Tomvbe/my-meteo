@@ -1,6 +1,8 @@
-import { DEFAULT_ADDRESS, DEFAULT_HOME, DEFAULT_STATION_COUNT, RANGES, STATION_COUNTS } from './config.js';
+import { DEFAULT_ADDRESS, DEFAULT_HOME, DEFAULT_RANGE_HOURS, DEFAULT_STATION_COUNT, HISTORY_HOURS, RANGES, STATION_COUNTS } from './config.js';
 import { fetchStationCatalog, fetchStationReadings, geocode } from './api.js';
 import { METRICS, compassPoint, computeWeights, haversineKm, nearestStations, rangeStats, seriesAverage, weightedSeries } from './weather.js';
+
+const HOUR_MS = 60 * 60 * 1000;
 
 const els = {
   addressForm: document.querySelector('#address-form'),
@@ -11,6 +13,8 @@ const els = {
   metric: document.querySelector('#metric'),
   status: document.querySelector('#status'),
   home: document.querySelector('#home'),
+  period: document.querySelector('#period'),
+  resetPeriod: document.querySelector('#reset-period'),
   stationsBody: document.querySelector('#stations tbody'),
   minHeader: document.querySelector('#min-header'),
   maxHeader: document.querySelector('#max-header'),
@@ -23,13 +27,14 @@ const state = {
   catalog: [],
   stations: [],
   stationCount: DEFAULT_STATION_COUNT,
-  range: RANGES[0].hours,
+  range: DEFAULT_RANGE_HOURS,
+  offsetHours: 0,
+  pan: null,
   metric: 'temperature',
   hidden: new Set(),
   readings: {},
   chart: null,
   axisTimes: [],
-  daysMode: false,
   circular: false,
 };
 
@@ -99,10 +104,9 @@ function populateSelects() {
 
 async function loadReadings() {
   const selected = state.stations;
-  const hours = Number(els.range.value);
   setStatus('Meetdata ophalen…');
   try {
-    const results = await Promise.allSettled(selected.map((s) => fetchStationReadings(s.id, hours)));
+    const results = await Promise.allSettled(selected.map((s) => fetchStationReadings(s.id)));
     if (selected !== state.stations) return;
 
     const failed = results.filter((r) => r.status === 'rejected').length;
@@ -134,13 +138,13 @@ function formatValue(value, metric) {
   return metric.circular ? compassPoint(value) : value.toFixed(1);
 }
 
-function renderStationTable(weights, metric) {
+function renderStationTable(weights, metric, readings) {
   els.minHeader.textContent = `Min (${metric.unit})`;
   els.maxHeader.textContent = `Max (${metric.unit})`;
 
   const ranges = state.stations.map((station) => ({
     id: station.id,
-    range: rangeStats(state.readings[station.id] ?? [], metric),
+    range: rangeStats(readings[station.id] ?? [], metric),
   }));
   const visibleRanges = ranges.filter(({ id, range }) => range && !state.hidden.has(id)).map(({ range }) => range);
   const lowest = visibleRanges.length ? Math.min(...visibleRanges.map((r) => r.min)) : null;
@@ -192,11 +196,12 @@ function toggleStation(id) {
 const dayFormat = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: '2-digit', month: '2-digit' });
 const hourFormat = new Intl.DateTimeFormat('nl-BE', { hour: '2-digit', minute: '2-digit' });
 
-// In 24 u-modus: alleen uren op hele uren (elke 3 u). Bij langere periodes: alleen middernacht met de dag.
-function tickLabel(time, daysMode) {
+// Labels per periode: 1 u elk kwartier, 24 u elke 3 u op hele uren, langer: alleen middernacht met de dag.
+function tickLabel(time, rangeHours) {
   const date = new Date(time);
+  if (rangeHours <= 1) return date.getMinutes() % 15 === 0 ? hourFormat.format(date) : '';
   if (date.getMinutes() !== 0) return '';
-  if (daysMode) return date.getHours() === 0 ? dayFormat.format(date) : '';
+  if (rangeHours > 24) return date.getHours() === 0 ? dayFormat.format(date) : '';
   return date.getHours() % 3 === 0 ? hourFormat.format(date) : '';
 }
 
@@ -224,7 +229,6 @@ function renderChart(series, metric) {
   const datasets = [dataset, averageDataset];
 
   state.axisTimes = series.map(({ time }) => time);
-  state.daysMode = Number(els.range.value) > 24;
   state.circular = Boolean(metric.circular);
 
   if (!state.chart) {
@@ -251,11 +255,11 @@ function renderChart(series, metric) {
             ticks: {
               autoSkip: false,
               maxRotation: 0,
-              callback: (_, index) => tickLabel(state.axisTimes[index], state.daysMode),
+              callback: (_, index) => tickLabel(state.axisTimes[index], state.range),
             },
           },
           y: {
-            ticks: { callback: (value) => (state.circular ? compassPoint(value) : value) },
+            ticks: { callback: (value) => (state.circular ? compassPoint(value) : value.toFixed(1)) },
             grid: { display: true, color: 'rgba(128, 128, 128, 0.4)', lineWidth: 1 },
           },
         },
@@ -270,6 +274,33 @@ function renderChart(series, metric) {
   state.chart.update();
 }
 
+// Het getoonde venster eindigt `offsetHours` voor nu en duurt de gekozen periode.
+function currentWindow() {
+  const to = Date.now() - state.offsetHours * HOUR_MS;
+  return { from: to - state.range * HOUR_MS, to };
+}
+
+function clampOffset() {
+  state.offsetHours = Math.min(Math.max(state.offsetHours, 0), HISTORY_HOURS - state.range);
+}
+
+function readingsInWindow({ from, to }) {
+  return Object.fromEntries(
+    Object.entries(state.readings).map(([id, points]) => [
+      id,
+      points.filter((p) => {
+        const time = Date.parse(p.timestamp);
+        return time >= from && time <= to;
+      }),
+    ]),
+  );
+}
+
+function renderPeriod(period) {
+  els.period.textContent = `Periode: ${timeFormat.format(period.from)} – ${timeFormat.format(period.to)}`;
+  els.resetPeriod.hidden = state.offsetHours === 0;
+}
+
 function render() {
   if (state.stations.length === 0) return;
 
@@ -277,10 +308,44 @@ function render() {
   const weights = computeWeights(state.home, visible);
   const weightById = Object.fromEntries(weights.map(({ id, weight }) => [id, weight]));
   const metric = METRICS[els.metric.value];
+  const period = currentWindow();
+  const readings = readingsInWindow(period);
 
   els.home.textContent = `Adres: ${state.homeLabel ?? DEFAULT_ADDRESS}`;
-  renderStationTable(weights, metric);
-  renderChart(weightedSeries(state.readings, weightById, metric), metric);
+  renderPeriod(period);
+  renderStationTable(weights, metric, readings);
+  renderChart(weightedSeries(readings, weightById, metric), metric);
+}
+
+// Slepen over de grafiek verschuift de periode in de tijd (muis of vinger), zonder extra netwerkverkeer.
+function setupPanning() {
+  const canvas = els.chart;
+  const endPan = () => {
+    state.pan = null;
+    canvas.classList.remove('panning');
+  };
+
+  canvas.addEventListener('pointerdown', (event) => {
+    state.pan = { x: event.clientX, offsetHours: state.offsetHours };
+    canvas.setPointerCapture(event.pointerId);
+    canvas.classList.add('panning');
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!state.pan) return;
+    const width = state.chart?.chartArea?.width || canvas.clientWidth;
+    const shift = ((event.clientX - state.pan.x) / width) * state.range;
+    const next = Math.min(Math.max(state.pan.offsetHours + shift, 0), HISTORY_HOURS - state.range);
+    if (next === state.offsetHours) return;
+    state.offsetHours = next;
+    render();
+  });
+  canvas.addEventListener('pointerup', endPan);
+  canvas.addEventListener('pointercancel', endPan);
+
+  els.resetPeriod.addEventListener('click', () => {
+    state.offsetHours = 0;
+    render();
+  });
 }
 
 async function handleAddressSubmit(event) {
@@ -322,9 +387,11 @@ async function init() {
   updateClearButton();
   els.range.addEventListener('change', () => {
     state.range = Number(els.range.value);
+    clampOffset();
     saveSettings();
     loadReadings();
   });
+  setupPanning();
   els.stationCount.addEventListener('change', () => {
     state.stationCount = Number(els.stationCount.value);
     saveSettings();
