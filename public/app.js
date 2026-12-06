@@ -312,6 +312,7 @@ function renderChart(series, smoothed, metric) {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
+          legend: { display: false },
           tooltip: { enabled: false, external: renderTooltip },
         },
         scales: {
