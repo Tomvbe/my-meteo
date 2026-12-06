@@ -20,5 +20,5 @@ export const DEFAULT_RANGE_HOURS = 24;
 // Meetdata wordt altijd voor de maximale terugkijkperiode opgehaald en lokaal ingekort.
 export const HISTORY_HOURS = 24 * 28;
 // Een API-aanvraag haalt nooit meer dan deze periode op.
-export const MAX_REQUEST_HOURS = 24 * 14;
+export const MAX_REQUEST_HOURS = 24 * 28;
 export const CATALOG_CACHE_MS = 24 * 60 * 60 * 1000;

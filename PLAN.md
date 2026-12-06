@@ -4,7 +4,7 @@ Een kleine webapp die het weer op mijn locatie toont, berekend als gewogen gemid
 
 ## Doel
 
-- Metingen zien van **nu tot en met vier weken terug**, per uur, dag of week. Slepen over de grafiek (muis of vinger) verschuift de periode. Per API-aanvraag maximaal 14 dagen (startpunt: dag).
+- Metingen zien van **nu tot en met vier weken terug**, per uur, dag of week. Slepen over de grafiek (muis of vinger) verschuift de periode. Per station één API-aanvraag voor de volledige vier weken (startpunt: dag).
 - Per meetgrootheid een grafiek kiezen: temperatuur, windsnelheid, windrichting, regen, luchtdruk, luchtvochtigheid, zonnestraling.
 - De getoonde waarden zijn **gewogen gemiddelden** van de stations, met gewicht afhankelijk van de afstand tot mijn adres.
 - Gratis hosten via **GitHub Pages**.
