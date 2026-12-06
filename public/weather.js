@@ -65,6 +65,17 @@ export function rangeStats(points, metric) {
   return min === null ? null : { min, max };
 }
 
+// Returns the average of a series' values over the period (circular for wind direction), or null when empty.
+export function seriesAverage(series, metric) {
+  if (series.length === 0) return null;
+  if (metric.circular) {
+    const sin = series.reduce((sum, { value }) => sum + Math.sin(toRadians(value)), 0);
+    const cos = series.reduce((sum, { value }) => sum + Math.cos(toRadians(value)), 0);
+    return normalizeDegrees((Math.atan2(sin, cos) * 180) / Math.PI);
+  }
+  return series.reduce((sum, { value }) => sum + value, 0) / series.length;
+}
+
 // readings: { [stationId]: [{ timestamp, primary: { dt, dws, ... } }] }
 // weights:  { [stationId]: weight }
 // Returns [{ time (ms), value }] sorted by time. Stations without a value at a

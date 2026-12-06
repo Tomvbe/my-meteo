@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { METRICS, computeWeights, compassPoint, haversineKm, nearestStations, rangeStats, weightedSeries } from '../public/weather.js';
+import { METRICS, computeWeights, compassPoint, haversineKm, nearestStations, rangeStats, seriesAverage, weightedSeries } from '../public/weather.js';
 
 const leefdaal = { lat: 50.8473, lon: 4.5912 };
 const near = { id: 'near', name: 'Near', lat: 50.85, lon: 4.59 };
@@ -92,4 +92,18 @@ test('nearestStations returns the requested count sorted by distance', () => {
   const selected = nearestStations(leefdaal, catalog, 2);
 
   assert.deepEqual(selected.map((s) => s.id), ['near', 'mid']);
+});
+
+test('seriesAverage averages the values over the period', () => {
+  const series = [...Array(12).fill(0), ...Array(12).fill(10)].map((value, i) => ({ time: i, value }));
+  assert.equal(seriesAverage(series, METRICS.temperature), 5);
+});
+
+test('seriesAverage averages wind direction circularly across 0°', () => {
+  const average = seriesAverage([{ value: 350 }, { value: 10 }], METRICS.windDirection);
+  assert.ok(Math.abs(((average + 180) % 360) - 180) < 1e-9, `got ${average}`);
+});
+
+test('seriesAverage returns null for an empty series', () => {
+  assert.equal(seriesAverage([], METRICS.temperature), null);
 });

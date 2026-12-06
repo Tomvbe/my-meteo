@@ -1,6 +1,6 @@
 import { DEFAULT_ADDRESS, DEFAULT_HOME, DEFAULT_STATION_COUNT, RANGES, STATION_COUNTS } from './config.js';
 import { fetchStationCatalog, fetchStationReadings, geocode } from './api.js';
-import { METRICS, compassPoint, computeWeights, haversineKm, nearestStations, rangeStats, weightedSeries } from './weather.js';
+import { METRICS, compassPoint, computeWeights, haversineKm, nearestStations, rangeStats, seriesAverage, weightedSeries } from './weather.js';
 
 const els = {
   addressForm: document.querySelector('#address-form'),
@@ -212,6 +212,16 @@ function renderChart(series, metric) {
   const labels = series.map(({ time }) => timeFormat.format(new Date(time)));
   const data = series.map(({ value }) => Number(value.toFixed(2)));
   const dataset = { label: `${metric.label} (${metric.unit})`, data, borderColor: '#2b6cb0', pointRadius: 0, borderWidth: 2, tension: 0.2 };
+  const average = seriesAverage(series, metric);
+  const averageDataset = {
+    label: `Gemiddelde periode (${metric.unit})`,
+    data: series.map(() => (average === null ? null : Number(average.toFixed(2)))),
+    borderColor: '#d69e2e',
+    borderDash: [6, 6],
+    borderWidth: 2,
+    pointRadius: 0,
+  };
+  const datasets = [dataset, averageDataset];
 
   state.axisTimes = series.map(({ time }) => time);
   state.daysMode = Number(els.range.value) > 24;
@@ -220,7 +230,7 @@ function renderChart(series, metric) {
   if (!state.chart) {
     state.chart = new Chart(els.chart, {
       type: 'line',
-      data: { labels, datasets: [dataset] },
+      data: { labels, datasets },
       options: {
         animation: false,
         responsive: true,
@@ -255,7 +265,7 @@ function renderChart(series, metric) {
     return;
   }
   state.chart.data.labels = labels;
-  state.chart.data.datasets = [dataset];
+  state.chart.data.datasets = datasets;
   applyYAxisMode(state.chart, state.circular);
   state.chart.update();
 }
