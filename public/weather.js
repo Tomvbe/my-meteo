@@ -2,7 +2,6 @@ export const METRICS = {
   temperature: { key: 'dt', label: 'Temperatuur', unit: '°C' },
   windSpeed: { key: 'dws', label: 'Windsnelheid', unit: 'km/u' },
   windDirection: { key: 'dwd', label: 'Windrichting', unit: '°', circular: true },
-  rainRate: { key: 'drr', label: 'Regenintensiteit', unit: 'mm/u' },
   rainAccumulated: { key: 'dra', label: 'Neerslag', unit: 'mm' },
   pressure: { key: 'dm', label: 'Luchtdruk', unit: 'hPa' },
   humidity: { key: 'dh', label: 'Luchtvochtigheid', unit: '%' },
