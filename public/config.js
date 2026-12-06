@@ -13,6 +13,7 @@ export const RANGES = [
   { hours: 1, label: 'Uur' },
   { hours: 24, label: 'Dag' },
   { hours: 24 * 7, label: 'Week' },
+  { hours: 24 * 28, label: 'Maand' },
 ];
 export const DEFAULT_RANGE_HOURS = 24;
 
